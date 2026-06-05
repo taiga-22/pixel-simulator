@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>画像デジタル化シミュレータ - 高校情報科教材</title>
+    <!-- Tailwind CSS for modern and responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Maintain pixelated rendering when scaling up canvas */
+        .pixelated {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+    <!-- Header Navigation -->
+    <header class="bg-indigo-600 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-indigo-500 rounded-lg shadow-inner">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wider">画像デジタル化シミュレータ</h1>
+                    <p class="text-xs text-indigo-200">高校情報Ⅰ 「情報の表し方・デジタル化」学習支援ツール</p>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-tab-sim" class="px-4 py-2 bg-white text-indigo-700 rounded-lg font-semibold shadow hover:bg-indigo-50 transition">シミュレータ</button>
+                <button id="btn-tab-learn" class="px-4 py-2 bg-indigo-700 text-indigo-100 rounded-lg font-semibold hover:bg-indigo-800 transition">学びとクイズ</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 py-6 w-full">
+        
+        <!-- ================= TAB 1: SIMULATOR ================= -->
+        <div id="tab-sim" class="space-y-6">
+            
+            <!-- Learning Objectives Indicator -->
+            <div class="bg-indigo-50 border-l-4 border-indigo-500 p-4 rounded-r-lg">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <svg class="h-5 w-5 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
+                        </svg>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-sm text-indigo-900 font-medium">
+                            この画面では、画像をマス目（標本化：画素数）と色数（量子化：階調）に分けてデジタル化する仕組みを体験できます。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left Control Panel (4 cols) -->
+                <div class="lg:col-span-4 space-y-6">
+                    
+                    <!-- 1. Image Selection -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <span class="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-sm font-bold">1</span>
+                            元画像の選択
+                        </h2>
+                        
+                        <!-- Sample Selectors -->
+                        <div class="grid grid-cols-3 gap-2 mb-4">
+                            <button onclick="loadSample('kanji')" class="sample-btn border-2 border-indigo-600 bg-indigo-50 text-indigo-700 p-2 rounded-lg text-sm font-medium transition flex flex-col items-center gap-1">
+                                <span class="text-lg font-bold">情</span>
+                                <span class="text-xs">漢字(白黒)</span>
+                            </button>
+                            <button onclick="loadSample('gradient')" class="sample-btn border-2 border-slate-200 hover:border-slate-300 p-2 rounded-lg text-sm font-medium transition flex flex-col items-center gap-1">
+                                <div class="w-8 h-5 rounded bg-gradient-to-r from-red-500 via-green-500 to-blue-500"></div>
+                                <span class="text-xs">夕焼け(階調用)</span>
+                            </button>
+                            <button onclick="loadSample('character')" class="sample-btn border-2 border-slate-200 hover:border-slate-300 p-2 rounded-lg text-sm font-medium transition flex flex-col items-center gap-1">
+                                <span class="text-lg">👾</span>
+                                <span class="text-xs">ドット絵</span>
+                            </button>
+                        </div>
+
+                        <!-- Custom Image Upload -->
+                        <div class="mt-2">
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">オリジナルの画像をアップロード</label>
+                            <div class="relative border-2 border-dashed border-slate-300 rounded-lg p-3 text-center hover:bg-slate-50 transition cursor-pointer">
+                                <input type="file" id="image-upload" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                                <svg class="mx-auto h-8 w-8 text-slate-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                                    <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span class="mt-1 block text-xs text-slate-600 font-medium">画像ファイルを選択</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Sampling Settings -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="flex justify-between items-center mb-2">
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <span class="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-sm font-bold">2</span>
+                                標本化（画素数）
+                            </h2>
+                            <span id="pixel-display" class="bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded font-mono font-bold">32 × 32</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4">画像をどれくらい細かい「マス目」に分割するかを調節します。</p>
+                        
+                        <div class="space-y-4">
+                            <input type="range" id="resolution-slider" min="8" max="128" step="8" value="32" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                            
+                            <!-- Presets -->
+                            <div class="grid grid-cols-5 gap-1 text-center">
+                                <button onclick="setResolution(8)" class="res-preset bg-slate-100 hover:bg-slate-200 text-[10px] py-1 rounded font-mono transition">8x8</button>
+                                <button onclick="setResolution(16)" class="res-preset bg-slate-100 hover:bg-slate-200 text-[10px] py-1 rounded font-mono transition">16x16</button>
+                                <button onclick="setResolution(32)" class="res-preset bg-indigo-600 text-white text-[10px] py-1 rounded font-mono transition">32x32</button>
+                                <button onclick="setResolution(64)" class="res-preset bg-slate-100 hover:bg-slate-200 text-[10px] py-1 rounded font-mono transition">64x64</button>
+                                <button onclick="setResolution(128)" class="res-preset bg-slate-100 hover:bg-slate-200 text-[10px] py-1 rounded font-mono transition">128x128</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Quantization Settings -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="flex justify-between items-center mb-2">
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <span class="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-sm font-bold">3</span>
+                                量子化（階調・色数）
+                            </h2>
+                            <span id="color-display" class="bg-emerald-100 text-emerald-800 text-xs px-2 py-1 rounded font-mono font-bold">24bitカラー</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4">一画素に使えるデータの長さ（ビット数）と色数を制限します。</p>
+                        
+                        <div class="grid grid-cols-2 gap-2" id="quantization-container">
+                            <button onclick="setBitDepth(1)" class="bit-btn border border-slate-200 hover:bg-slate-50 p-2 rounded-lg text-left transition" data-bits="1">
+                                <div class="font-bold text-sm">1 bit (2色)</div>
+                                <div class="text-xxs text-slate-400">白黒2値 / 0と1のみ</div>
+                            </button>
+                            <button onclick="setBitDepth(3)" class="bit-btn border border-slate-200 hover:bg-slate-50 p-2 rounded-lg text-left transition" data-bits="3">
+                                <div class="font-bold text-sm">3 bit (8色)</div>
+                                <div class="text-xxs text-slate-400">光の三原色のON/OFF</div>
+                            </button>
+                            <button onclick="setBitDepth(8)" class="bit-btn border border-slate-200 hover:bg-slate-50 p-2 rounded-lg text-left transition" data-bits="8">
+                                <div class="font-bold text-sm">8 bit (256色)</div>
+                                <div class="text-xxs text-slate-400">グレースケール（白黒）</div>
+                            </button>
+                            <button onclick="setBitDepth(24)" class="bit-btn border-2 border-emerald-500 bg-emerald-50 text-emerald-900 p-2 rounded-lg text-left transition" data-bits="24">
+                                <div class="font-bold text-sm text-emerald-700">24 bit (フルカラー)</div>
+                                <div class="text-xxs text-emerald-500">RGB各256段階 (約1677万色)</div>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Right Display Area (8 cols) -->
+                <div class="lg:col-span-8 space-y-6">
+                    
+                    <!-- Main Comparison Views -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            
+                            <!-- Original Image Box -->
+                            <div class="flex flex-col items-center">
+                                <div class="w-full flex justify-between items-center mb-2">
+                                    <span class="text-sm font-semibold text-slate-600">元のアナログ画像</span>
+                                    <span class="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded">無限の解像度</span>
+                                </div>
+                                <div class="relative w-full aspect-square border border-slate-200 bg-slate-100 rounded-lg overflow-hidden flex items-center justify-center">
+                                    <canvas id="canvas-original" class="w-full h-full object-contain"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Digitalized Image Box -->
+                            <div class="flex flex-col items-center">
+                                <div class="w-full flex justify-between items-center mb-2">
+                                    <span class="text-sm font-semibold text-indigo-700">デジタル化された画像</span>
+                                    <label class="inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="grid-toggle" class="sr-only peer" checked>
+                                        <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                                        <span class="ms-2 text-xs text-slate-500">画素グリッド</span>
+                                    </label>
+                                </div>
+                                <div class="relative w-full aspect-square border border-slate-200 bg-slate-100 rounded-lg overflow-hidden flex items-center justify-center cursor-crosshair group" id="digital-canvas-container">
+                                    <canvas id="canvas-digital" class="w-full h-full object-contain pixelated"></canvas>
+                                    
+                                    <!-- Grid Overlay using SVG or Canvas logic (drawn dynamically) -->
+                                    <div id="grid-overlay" class="absolute inset-0 pointer-events-none"></div>
+                                    
+                                    <!-- Mouse Hover Tooltip -->
+                                    <div class="absolute bottom-2 left-2 bg-slate-900/90 text-white text-xs px-2 py-1 rounded shadow pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+                                        マウスを置いた位置を拡大表示中 ⬇
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Information & Calculation (Theory Board) -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        
+                        <!-- Pixel inspector (Zoom) -->
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
+                                画素のデータ展開（拡大鏡）
+                            </h3>
+                            
+                            <div class="flex-grow flex flex-col items-center justify-center min-h-[160px]">
+                                <div id="inspector-placeholder" class="text-xs text-slate-400 text-center py-8">
+                                    <p>デジタル画像の上にマウスを乗せると、</p>
+                                    <p>その周囲の画素とカラーコードを展開します</p>
+                                </div>
+                                
+                                <div id="inspector-content" class="hidden w-full flex flex-col sm:flex-row items-center gap-4">
+                                    <!-- 3x3 Zoom Grid -->
+                                    <div class="grid grid-cols-3 gap-1 p-1 bg-slate-200 rounded border border-slate-300 w-28 h-28" id="zoom-grid">
+                                        <!-- Dynamically generated 3x3 cells -->
+                                    </div>
+                                    
+                                    <!-- Focused Pixel Data Details -->
+                                    <div class="flex-grow space-y-1.5 text-xs">
+                                        <div class="flex justify-between border-b pb-1">
+                                            <span class="text-slate-500 font-medium">座標 (X, Y):</span>
+                                            <span id="inspect-coords" class="font-mono font-bold">0, 0</span>
+                                        </div>
+                                        <div class="flex justify-between border-b pb-1">
+                                            <span class="text-slate-500 font-medium">RGB(10進数):</span>
+                                            <span id="inspect-rgb" class="font-mono font-bold">R:0, G:0, B:0</span>
+                                        </div>
+                                        <div class="flex justify-between border-b pb-1">
+                                            <span class="text-slate-500 font-medium">16進数コード:</span>
+                                            <span id="inspect-hex" class="font-mono font-bold">#000000</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-slate-500 font-medium">2進数コード (RGB):</span>
+                                            <span id="inspect-binary" class="font-mono font-bold text-[10px]">00000000...</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Theoretical Data Size Calculation -->
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                                理論データ量の計算
+                            </h3>
+                            
+                            <!-- Formula Display (using clean styling, avoiding broken KaTeX imports) -->
+                            <div class="bg-indigo-50 p-2.5 rounded-lg text-xs font-mono mb-4 text-indigo-900 border border-indigo-100">
+                                <div class="font-bold text-center">データ量の計算公式</div>
+                                <div class="text-center mt-1">横の画素数 × 縦の画素数 × 色深度（ビット数）</div>
+                            </div>
+
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">総画素数（標本化数）:</span>
+                                    <span class="font-bold"><span id="calc-pixels">1,024</span> 画素</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">1画素あたりのデータ量:</span>
+                                    <span class="font-bold"><span id="calc-bits">24</span> ビット</span>
+                                </div>
+                                <hr class="border-slate-100 my-2">
+                                <div class="flex justify-between items-center text-indigo-600">
+                                    <span class="font-semibold text-slate-700">総データ量:</span>
+                                    <div class="text-right">
+                                        <div class="font-extrabold text-lg" id="calc-total-bits">24,576 bit</div>
+                                        <div class="text-xs font-semibold text-slate-500" id="calc-total-bytes">3,072 Byte (約 3.0 KB)</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ================= TAB 2: LEARNING & QUIZ ================= -->
+        <div id="tab-learn" class="hidden space-y-6">
+            
+            <!-- Learning Content Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <span class="inline-block bg-indigo-100 text-indigo-800 text-xs px-2.5 py-1 rounded-full font-bold mb-3">ステップ 1</span>
+                    <h3 class="font-bold text-slate-800 text-base mb-2">標本化（サンプリング）</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        連続するアナログ画像に細かい格子（目）を重ね、各マスの中の代表的な色を拾い上げることです。この格子の細かさを「解像度（画素数）」と呼びます。画素数が多いほど滑らかな画像になりますが、データ量も増大します。
+                    </p>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <span class="inline-block bg-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded-full font-bold mb-3">ステップ 2</span>
+                    <h3 class="font-bold text-slate-800 text-base mb-2">量子化（クオンタイズ）</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        標本化された代表色を、コンピューターが扱える段階（階調）に当てはめることです。1画素に割り当てるビット数を「色深度」と呼び、ビット数が多いほど使える色数が多くなり（24bitなら約1677万色）、表現力が高まります。
+                    </p>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <span class="inline-block bg-orange-100 text-orange-800 text-xs px-2.5 py-1 rounded-full font-bold mb-3">ステップ 3</span>
+                    <h3 class="font-bold text-slate-800 text-base mb-2">符号化（コーディング）</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        量子化した色の番号（階調値）を「0」と「1」の2進数のデジタルデータ列に並び替えて保存・伝送する作業です。コンピュータはこのデジタルデータを再び元のマトリクスに割り当てることで画像として再構築します。
+                    </p>
+                </div>
+            </div>
+
+            <!-- Quiz Section -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 max-w-3xl mx-auto">
+                <div class="flex items-center gap-2 mb-4">
+                    <div class="p-1.5 bg-indigo-100 text-indigo-700 rounded-lg">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 .364l-.707 .707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+                    </div>
+                    <h2 class="text-lg font-bold text-slate-800">デジタル化確認ミニテスト</h2>
+                </div>
+
+                <!-- Quiz Cards Container -->
+                <div id="quiz-container" class="space-y-6">
+                    <!-- Dynamic Quizzes generated via JS -->
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-800 text-slate-400 py-4 text-center text-xs mt-auto">
+        <p>© 2026 画像デジタル化シミュレータ / 高校情報Ⅰ 補助教材</p>
+    </footer>
+
+    <!-- Scripting for Canvas Interaction and Digital Logic -->
+    <script>
+        // Simulation App State
+        let currentImageObj = null; // Holds the currently loaded image source or drawn canvas
+        let resolution = 32;       // Target matrix resolution width & height (e.g., 32x32)
+        let bitDepth = 24;          // Color quantization bit depth (1, 3, 8, 24)
+        
+        // Element caching
+        const canvasOriginal = document.getElementById('canvas-original');
+        const canvasDigital = document.getElementById('canvas-digital');
+        const ctxOrig = canvasOriginal.getContext('2d');
+        const ctxDigit = canvasDigital.getContext('2d');
+        
+        const slider = document.getElementById('resolution-slider');
+        const pixelDisplay = document.getElementById('pixel-display');
+        const colorDisplay = document.getElementById('color-display');
+        const gridToggle = document.getElementById('grid-toggle');
+        const imageUpload = document.getElementById('image-upload');
+        
+        // Dynamic stats elements
+        const calcPixels = document.getElementById('calc-pixels');
+        const calcBits = document.getElementById('calc-bits');
+        const calcTotalBits = document.getElementById('calc-total-bits');
+        const calcTotalBytes = document.getElementById('calc-total-bytes');
+
+        // Inspector elements
+        const inspectorPlaceholder = document.getElementById('inspector-placeholder');
+        const inspectorContent = document.getElementById('inspector-content');
+        const zoomGrid = document.getElementById('zoom-grid');
+        const inspectCoords = document.getElementById('inspect-coords');
+        const inspectRgb = document.getElementById('inspect-rgb');
+        const inspectHex = document.getElementById('inspect-hex');
+        const inspectBinary = document.getElementById('inspect-binary');
+
+        // Set up Event Listeners
+        window.addEventListener('load', () => {
+            loadSample('kanji'); // Initialize with Kanji "情" on load
+            buildQuizzes();
+        });
+
+        slider.addEventListener('input', (e) => {
+            setResolution(parseInt(e.target.value));
+        });
+
+        gridToggle.addEventListener('change', () => {
+            renderDigital();
+        });
+
+        imageUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        currentImageObj = img;
+                        // Reset presets button styling
+                        clearPresetStyles();
+                        // Render both
+                        renderOriginalAndDigital();
+                    }
+                    img.src = event.target.result;
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Toggle Tabs
+        document.getElementById('btn-tab-sim').addEventListener('click', () => {
+            switchTab('sim');
+        });
+        document.getElementById('btn-tab-learn').addEventListener('click', () => {
+            switchTab('learn');
+        });
+
+        function switchTab(tab) {
+            const tabSim = document.getElementById('tab-sim');
+            const tabLearn = document.getElementById('tab-learn');
+            const btnSim = document.getElementById('btn-tab-sim');
+            const btnLearn = document.getElementById('btn-tab-learn');
+
+            if (tab === 'sim') {
+                tabSim.classList.remove('hidden');
+                tabLearn.classList.add('hidden');
+                btnSim.className = "px-4 py-2 bg-white text-indigo-700 rounded-lg font-semibold shadow hover:bg-indigo-50 transition";
+                btnLearn.className = "px-4 py-2 bg-indigo-700 text-indigo-100 rounded-lg font-semibold hover:bg-indigo-800 transition";
+            } else {
+                tabSim.classList.add('hidden');
+                tabLearn.classList.remove('hidden');
+                btnSim.className = "px-4 py-2 bg-indigo-700 text-indigo-100 rounded-lg font-semibold hover:bg-indigo-800 transition";
+                btnLearn.className = "px-4 py-2 bg-white text-indigo-700 rounded-lg font-semibold shadow hover:bg-indigo-50 transition";
+            }
+        }
+
+        // Programmatic state controllers
+        function setResolution(res) {
+            resolution = res;
+            slider.value = res;
+            pixelDisplay.textContent = `${res} × ${res}`;
+            
+            // Highlight current active button in sub-preset indicators
+            const buttons = document.querySelectorAll('.res-preset');
+            buttons.forEach(btn => {
+                if (btn.textContent === `${res}x${res}`) {
+                    btn.className = "res-preset bg-indigo-600 text-white text-[10px] py-1 rounded font-mono transition";
+                } else {
+                    btn.className = "res-preset bg-slate-100 hover:bg-slate-200 text-[10px] py-1 rounded font-mono transition";
+                }
+            });
+
+            renderDigital();
+        }
+
+        function setBitDepth(bits) {
+            bitDepth = bits;
+            
+            // Adjust styling of buttons
+            const containers = document.querySelectorAll('#quantization-container button');
+            containers.forEach(btn => {
+                const bVal = parseInt(btn.getAttribute('data-bits'));
+                if (bVal === bits) {
+                    btn.className = "bit-btn border-2 border-emerald-500 bg-emerald-50 text-emerald-900 p-2 rounded-lg text-left transition";
+                    const font = btn.querySelector('.font-bold');
+                    if (font) font.classList.add('text-emerald-700');
+                } else {
+                    btn.className = "bit-btn border border-slate-200 hover:bg-slate-50 p-2 rounded-lg text-left transition";
+                }
+            });
+
+            // Text descriptor adjustment
+            if (bits === 1) colorDisplay.textContent = "1bit (2色)";
+            else if (bits === 3) colorDisplay.textContent = "3bit (8色)";
+            else if (bits === 8) colorDisplay.textContent = "8bit (256色)";
+            else if (bits === 24) colorDisplay.textContent = "24bitカラー";
+
+            renderDigital();
+        }
+
+        function clearPresetStyles() {
+            const sampleButtons = document.querySelectorAll('.sample-btn');
+            sampleButtons.forEach(btn => {
+                btn.className = "sample-btn border-2 border-slate-200 hover:border-slate-300 p-2 rounded-lg text-sm font-medium transition flex flex-col items-center gap-1";
+            });
+        }
+
+        // Pre-set Samples Builder (Avoids CORS issues)
+        function loadSample(type) {
+            clearPresetStyles();
+            // Highlight selected sample button
+            const sampleButtons = document.querySelectorAll('.sample-btn');
+            let matchedButtonIndex = 0;
+            if (type === 'gradient') matchedButtonIndex = 1;
+            else if (type === 'character') matchedButtonIndex = 2;
+            
+            sampleButtons[matchedButtonIndex].className = "sample-btn border-2 border-indigo-600 bg-indigo-50 text-indigo-700 p-2 rounded-lg text-sm font-medium transition flex flex-col items-center gap-1";
+
+            // Generate image on an offscreen canvas
+            const sCanvas = document.createElement('canvas');
+            sCanvas.width = 300;
+            sCanvas.height = 300;
+            const sCtx = sCanvas.getContext('2d');
+
+            if (type === 'kanji') {
+                // Background
+                sCtx.fillStyle = '#FFFFFF';
+                sCtx.fillRect(0, 0, 300, 300);
+                // Thick Kanji
+                sCtx.fillStyle = '#000000';
+                sCtx.font = '900 240px sans-serif';
+                sCtx.textAlign = 'center';
+                sCtx.textBaseline = 'middle';
+                sCtx.fillText('情', 150, 150);
+            } else if (type === 'gradient') {
+                // Gorgeous Sky/Sunset Gradient (Perfect to show banding during 3-bit / 8-bit quantization)
+                const grad = sCtx.createLinearGradient(0, 0, 300, 300);
+                grad.addColorStop(0, '#FF416C');  // Crimson/Orange
+                grad.addColorStop(0.5, '#FF4B2B');
+                grad.addColorStop(1, '#312E81'); // Midnight Indigo
+                sCtx.fillStyle = grad;
+                sCtx.fillRect(0, 0, 300, 300);
+                
+                // Add yellow Sun to look like sunset
+                sCtx.beginPath();
+                sCtx.arc(150, 170, 50, 0, Math.PI * 2);
+                sCtx.fillStyle = '#FBBF24';
+                sCtx.fill();
+            } else if (type === 'character') {
+                // Retro Space Alien Mascot on a bright sky grid
+                sCtx.fillStyle = '#10B981'; // Green BG
+                sCtx.fillRect(0, 0, 300, 300);
+
+                // Draw a 10x10 retro alien using crisp rectangles
+                const alien = [
+                    "0010000100",
+                    "0001001000",
+                    "0011111100",
+                    "0110110110",
+                    "1111111111",
+                    "1011111101",
+                    "1010000101",
+                    "0001111000"
+                ];
+                const blockW = 20;
+                const blockH = 20;
+                const startX = 50;
+                const startY = 70;
+
+                sCtx.fillStyle = '#FFFFFF';
+                for (let r = 0; r < alien.length; r++) {
+                    for (let c = 0; c < alien[r].length; c++) {
+                        if (alien[r][c] === '1') {
+                            sCtx.fillRect(startX + c * blockW, startY + r * blockH, blockW, blockH);
+                        }
+                    }
+                }
+            }
+
+            // Save inside virtual Image object
+            const img = new Image();
+            img.src = sCanvas.toDataURL();
+            img.onload = function() {
+                currentImageObj = img;
+                renderOriginalAndDigital();
+            }
+        }
+
+        // Render both views
+        function renderOriginalAndDigital() {
+            if (!currentImageObj) return;
+
+            // 1. Draw Original to Original Canvas (fixed resolution for crisp display)
+            canvasOriginal.width = 300;
+            canvasOriginal.height = 300;
+            ctxOrig.drawImage(currentImageObj, 0, 0, 300, 300);
+
+            // 2. Drive Digital Processing
+            renderDigital();
+        }
+
+        // Handle downsampling (Sampling) and bit compression (Quantization)
+        function renderDigital() {
+            if (!currentImageObj) return;
+
+            // Set size of digital processing canvas to the exact chosen pixels
+            canvasDigital.width = resolution;
+            canvasDigital.height = resolution;
+
+            // Perform nearest-neighbor/smooth scale down inside the canvas
+            ctxDigit.imageSmoothingEnabled = false;
+            ctxDigit.drawImage(currentImageObj, 0, 0, resolution, resolution);
+
+            // Grab raw pixel data from downscaled canvas to perform quantization
+            const imgData = ctxDigit.getImageData(0, 0, resolution, resolution);
+            const data = imgData.data;
+
+            // Loop through pixels and quantize RGB colors based on current Bit Depth
+            for (let i = 0; i < data.length; i += 4) {
+                let r = data[i];
+                let g = data[i+1];
+                let b = data[i+2];
+
+                if (bitDepth === 1) {
+                    // White & Black (Monochrome / Binary Image)
+                    // standard Luminosity thresholding
+                    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                    const val = gray >= 128 ? 255 : 0;
+                    data[i] = val;
+                    data[i+1] = val;
+                    data[i+2] = val;
+                } else if (bitDepth === 3) {
+                    // 3 bits = 1 bit per RGB channel (Allows 8 base primary colors)
+                    data[i] = r >= 128 ? 255 : 0;
+                    data[i+1] = g >= 128 ? 255 : 0;
+                    data[i+2] = b >= 128 ? 255 : 0;
+                } else if (bitDepth === 8) {
+                    // 8 bits = Gray level (Grayscale, 256 states)
+                    const gray = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+                    data[i] = gray;
+                    data[i+1] = gray;
+                    data[i+2] = gray;
+                }
+                // 24bit uses original R, G, B channels untouched
+            }
+
+            // Put processed bytes back to canvas
+            ctxDigit.putImageData(imgData, 0, 0);
+
+            // Draw pixel grid line overlays on HTML div if grid toggle is ON
+            drawPixelGrid();
+
+            // Run math calculation updates
+            updateCalculations();
+        }
+
+        // Draw overlay grids dynamically
+        function drawPixelGrid() {
+            const overlay = document.getElementById('grid-overlay');
+            overlay.innerHTML = ''; // Reset
+
+            if (!gridToggle.checked || resolution > 64) return; // Hide grids on high resolutions or when disabled
+
+            const ns = "http://www.w3.org/2000/svg";
+            const svg = document.createElementNS(ns, "svg");
+            svg.setAttribute("width", "100%");
+            svg.setAttribute("height", "100%");
+            svg.setAttribute("viewBox", `0 0 ${resolution} ${resolution}`);
+            svg.setAttribute("class", "w-full h-full absolute top-0 left-0 pointer-events-none");
+
+            // Build grid path pattern
+            let pathData = '';
+            // Verticals
+            for (let x = 1; x < resolution; x++) {
+                pathData += `M${x},0 V${resolution} `;
+            }
+            // Horizontals
+            for (let y = 1; y < resolution; y++) {
+                pathData += `M0,${y} H${resolution} `;
+            }
+
+            const path = document.createElementNS(ns, "path");
+            path.setAttribute("d", pathData);
+            path.setAttribute("stroke", "rgba(100, 116, 139, 0.45)"); // Semi transparent slate-500
+            path.setAttribute("stroke-width", "0.05"); // Very thin on canvas-space
+            path.setAttribute("fill", "none");
+
+            svg.appendChild(path);
+            overlay.appendChild(svg);
+        }
+
+        // Real-time calculation updater
+        function updateCalculations() {
+            const totalPixels = resolution * resolution;
+            const sizeInBits = totalPixels * bitDepth;
+            const sizeInBytes = sizeInBits / 8;
+            const sizeInKiloBytes = sizeInBytes / 1024;
+
+            // Formatter helper
+            const numFmt = new Intl.NumberFormat('ja-JP');
+
+            calcPixels.textContent = numFmt.format(totalPixels);
+            calcBits.textContent = bitDepth;
+            calcTotalBits.textContent = `${numFmt.format(sizeInBits)} bit`;
+            calcTotalBytes.textContent = `${numFmt.format(sizeInBytes)} Byte (約 ${sizeInKiloBytes.toFixed(2)} KB)`;
+        }
+
+
+        // ================= PIXEL INSPECTOR (ZOOM ON HOVER) =================
+        const digitalCanvasContainer = document.getElementById('digital-canvas-container');
+
+        digitalCanvasContainer.addEventListener('mousemove', (e) => {
+            const rect = canvasDigital.getBoundingClientRect();
+            // Scale mouse coordinates to match canvas coordinate resolution scale
+            const x = Math.floor(((e.clientX - rect.left) / rect.width) * resolution);
+            const y = Math.floor(((e.clientY - rect.top) / rect.height) * resolution);
+
+            // Make sure coords are bounded inside boundaries
+            if (x >= 0 && x < resolution && y >= 0 && y < resolution) {
+                showPixelInspector(x, y);
+            }
+        });
+
+        digitalCanvasContainer.addEventListener('mouseleave', () => {
+            inspectorContent.classList.add('hidden');
+            inspectorPlaceholder.classList.remove('hidden');
+        });
+
+        function showPixelInspector(targetX, targetY) {
+            inspectorPlaceholder.classList.add('hidden');
+            inspectorContent.classList.remove('hidden');
+
+            inspectCoords.textContent = `${targetX}, ${targetY}`;
+
+            // Reset Zoom Grid content
+            zoomGrid.innerHTML = '';
+
+            const processedImgData = ctxDigit.getImageData(0, 0, resolution, resolution);
+            const pxData = processedImgData.data;
+
+            // Create a 3x3 array centered around target coordinate
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const sampleX = targetX + dx;
+                    const sampleY = targetY + dy;
+
+                    // Grid block styling element
+                    const cell = document.createElement('div');
+                    cell.className = "rounded-sm aspect-square w-full h-full border border-slate-300";
+
+                    if (sampleX >= 0 && sampleX < resolution && sampleY >= 0 && sampleY < resolution) {
+                        const index = (sampleY * resolution + sampleX) * 4;
+                        const r = pxData[index];
+                        const g = pxData[index+1];
+                        const b = pxData[index+2];
+
+                        cell.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+
+                        // If center pixel, extract deep telemetry details to display right
+                        if (dx === 0 && dy === 0) {
+                            cell.className += " ring-2 ring-indigo-500 ring-offset-1";
+                            
+                            inspectRgb.textContent = `R:${r}, G:${g}, B:${b}`;
+                            
+                            // Convert to hex
+                            const hex = "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
+                            inspectHex.textContent = hex;
+
+                            // Create binary output string representation
+                            let rBin = r.toString(2).padStart(8, '0');
+                            let gBin = g.toString(2).padStart(8, '0');
+                            let bBin = b.toString(2).padStart(8, '0');
+
+                            if (bitDepth === 1) {
+                                // 1 bit binary output
+                                const binaryValue = r >= 128 ? "1" : "0";
+                                inspectBinary.textContent = `${binaryValue} (白黒)`;
+                            } else if (bitDepth === 3) {
+                                // 3 bits binary output (R-G-B bits)
+                                const rB = r >= 128 ? "1" : "0";
+                                const gB = g >= 128 ? "1" : "0";
+                                const bB = b >= 128 ? "1" : "0";
+                                inspectBinary.textContent = `${rB}${gB}${bB} (赤緑青)`;
+                            } else if (bitDepth === 8) {
+                                // 8 bit grayscale representation
+                                inspectBinary.textContent = `${rBin} (階調度)`;
+                            } else {
+                                // 24 bit full binary layout
+                                inspectBinary.textContent = `R:${rBin} G:${gBin} B:${bBin}`;
+                            }
+                        }
+                    } else {
+                        // Out of bounds cell
+                        cell.style.backgroundColor = 'transparent';
+                        cell.style.borderStyle = 'dashed';
+                    }
+                    zoomGrid.appendChild(cell);
+                }
+            }
+        }
+
+
+        // ================= QUIZ BUILDER & LOGIC =================
+        const quizzes = [
+            {
+                question: "1. 32×32の画素数で、白黒2値（1画素あたり1ビット）で画像をデジタル化した場合、全体でのデータ量はいくらになるでしょうか？",
+                choices: [
+                    "32 bit",
+                    "256 Byte",
+                    "1,024 Byte (約1KB)",
+                    "128 Byte"
+                ],
+                correct: 3, // index 3 = 128 Byte (1024 bits / 8 = 128 bytes)
+                explanation: "式は『32画素 × 32画素 × 1ビット = 1,024ビット』です。バイト単位に変換するために8で割ると、1,024 ÷ 8 = 128バイトになります。"
+            },
+            {
+                question: "2. 画像の縦横それぞれの画素数（格子）を「2倍」に細かくすると、画像全体のデジタルデータ量は元の画像の何倍になるでしょうか？(色数は同じとします)",
+                choices: [
+                    "2倍",
+                    "4倍",
+                    "8倍",
+                    "変化しない"
+                ],
+                correct: 1, // index 1 = 4倍
+                explanation: "画素数は『横の長さ × 縦の長さ』で決定されます。双方が2倍になると『2 × 2 = 4倍』の総画素数になるため、必要とする総データ量も4倍に増加します。"
+            },
+            {
+                question: "3. 赤・緑・青（RGB）の光の三原色について、それぞれの光を「点灯(1)」か「消灯(0)」の2パターン（各1ビット）だけで表して作るカラー画像を本シミュレーターでは「3bit(8色)カラー」と呼んでいます。この時、表現できない色は次のうちどれでしょうか？",
+                choices: [
+                    "赤色",
+                    "黄色",
+                    "紫色",
+                    "オレンジ色"
+                ],
+                correct: 3, // index 3 = オレンジ色
+                explanation: "赤・緑・青の各チャンネルをON/OFFするだけで作れるのは、黒(000)、青(001)、緑(010)、水色(011)、赤(100)、紫(101)、黄(110)、白(111)の8つの基本色のみです。これらの中間色である複雑な『オレンジ色』などを表示するには、各色の光の強さを細かく調節できるより多くのビット数（8bitや24bitなど）が必要となります。"
+            }
+        ];
+
+        function buildQuizzes() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+
+            quizzes.forEach((quiz, qIdx) => {
+                const quizBlock = document.createElement('div');
+                quizBlock.className = "bg-slate-50 p-5 rounded-xl border border-slate-200";
+
+                const questionText = document.createElement('h4');
+                questionText.className = "font-semibold text-slate-800 text-sm mb-3";
+                questionText.textContent = quiz.question;
+                quizBlock.appendChild(questionText);
+
+                // Option box list
+                const choicesDiv = document.createElement('div');
+                choicesDiv.className = "space-y-2";
+
+                quiz.choices.forEach((choice, cIdx) => {
+                    const btn = document.createElement('button');
+                    btn.className = "w-full text-left text-xs p-2.5 rounded bg-white hover:bg-slate-100 border border-slate-300 transition flex items-center justify-between group";
+                    btn.setAttribute('data-quiz', qIdx);
+                    btn.setAttribute('data-choice', cIdx);
+                    btn.onclick = () => selectChoice(qIdx, cIdx);
+
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = choice;
+                    btn.appendChild(textSpan);
+
+                    const indicator = document.createElement('span');
+                    indicator.className = "hidden font-bold text-xs";
+                    indicator.textContent = "";
+                    btn.appendChild(indicator);
+
+                    choicesDiv.appendChild(btn);
+                });
+
+                quizBlock.appendChild(choicesDiv);
+
+                // Explanation block (hidden at start)
+                const explBlock = document.createElement('div');
+                explBlock.id = `expl-${qIdx}`;
+                explBlock.className = "hidden mt-4 p-3 bg-emerald-50 text-emerald-900 border-l-4 border-emerald-500 rounded-r text-xs leading-relaxed";
+                explBlock.innerHTML = `<strong>【解説】</strong> ${quiz.explanation}`;
+                quizBlock.appendChild(explBlock);
+
+                container.appendChild(quizBlock);
+            });
+        }
+
+        function selectChoice(quizIdx, choiceIdx) {
+            const quiz = quizzes[quizIdx];
+            const buttons = document.querySelectorAll(`button[data-quiz="${quizIdx}"]`);
+            const expl = document.getElementById(`expl-${quizIdx}`);
+
+            buttons.forEach(btn => {
+                const cIdx = parseInt(btn.getAttribute('data-choice'));
+                btn.disabled = true; // Disable further selections
+
+                const indicator = btn.querySelector('span:last-child');
+                indicator.classList.remove('hidden');
+
+                if (cIdx === quiz.correct) {
+                    // Correct Choice
+                    btn.className = "w-full text-left text-xs p-2.5 rounded bg-emerald-100 text-emerald-900 border-2 border-emerald-500 flex items-center justify-between";
+                    indicator.textContent = "○ 正解";
+                    indicator.className = "font-bold text-emerald-700 text-xs";
+                } else {
+                    // Wrong Choice
+                    if (cIdx === choiceIdx) {
+                        btn.className = "w-full text-left text-xs p-2.5 rounded bg-red-100 text-red-900 border-2 border-red-500 flex items-center justify-between";
+                        indicator.textContent = "× 不正解";
+                        indicator.className = "font-bold text-red-700 text-xs";
+                    } else {
+                        btn.className = "w-full text-left text-xs p-2.5 rounded bg-slate-50 text-slate-400 border border-slate-200 flex items-center justify-between";
+                    }
+                }
+            });
+
+            // Reveal explanation
+            expl.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
